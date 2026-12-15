@@ -40,6 +40,7 @@ import {
     IDataRepresentationSeriesSet,
 } from "../src/converter/data/dataRepresentation/dataRepresentationSeriesSet";
 import { RowBasedModelConverter } from "../src/converter/data/rowBasedModel/rowBasedModelConverter";
+import { HyperlinkAdapter } from "../src/hyperlink/hyperlinkAdapter";
 import { ModalWindowService } from "../src/services/modalWindowService";
 import { ScaleService } from "../src/services/scaleService";
 import { SettingsState } from "../src/services/state/settingsState";
@@ -281,6 +282,65 @@ describe("Power KPI Matrix", () => {
                     expect(converter.deepSearchSeries(seriesSet, ["pbi", "desktop"])).toBeNull();
                 });
             });
+        });
+    });
+
+    describe("HyperlinkAdapter", () => {
+        let hyperlinkAdapter: HyperlinkAdapter;
+        let host: jasmine.SpyObj<powerbi.extensibility.visual.IVisualHost>;
+
+        beforeEach(() => {
+            host = jasmine.createSpyObj<powerbi.extensibility.visual.IVisualHost>("host", ["launchUrl"]);
+
+            hyperlinkAdapter = new HyperlinkAdapter();
+            hyperlinkAdapter.host = host;
+
+            spyOn(window, "open");
+        });
+
+        it("should open https links via host.launchUrl", () => {
+            const hyperlink: string = "https://example.com/report?id=1";
+
+            hyperlinkAdapter.open(hyperlink);
+
+            expect(host.launchUrl).toHaveBeenCalledWith(hyperlink);
+            expect(window.open).not.toHaveBeenCalled();
+        });
+
+        it("should open http links via host.launchUrl", () => {
+            // tslint:disable-next-line:no-http-string
+            const hyperlink: string = "http://example.com/";
+
+            hyperlinkAdapter.open(hyperlink);
+
+            expect(host.launchUrl).toHaveBeenCalledWith(hyperlink);
+            expect(window.open).not.toHaveBeenCalled();
+        });
+
+        [
+            "javascript:alert(1)",
+            " JAVASCRIPT:alert(1)",
+            "data:text/html,<script>alert(1)</script>",
+            "vbscript:msgbox(1)",
+            "file:///C:/Windows/win.ini",
+            "/relative/path",
+            "",
+            null,
+        ].forEach((hyperlink: string) => {
+            it(`should not open "${hyperlink}"`, () => {
+                hyperlinkAdapter.open(hyperlink);
+
+                expect(host.launchUrl).not.toHaveBeenCalled();
+                expect(window.open).not.toHaveBeenCalled();
+            });
+        });
+
+        it("should not throw exceptions if host is undefined", () => {
+            hyperlinkAdapter.host = undefined;
+
+            expect(() => {
+                hyperlinkAdapter.open("https://example.com/");
+            }).not.toThrow();
         });
     });
 

@@ -27,6 +27,26 @@
 import powerbi from "powerbi-visuals-api";
 
 export class HyperlinkAdapter {
+    // tslint:disable-next-line:no-http-string
+    private static allowedProtocols: string[] = ["http:", "https:"];
+
+    // Hyperlinks come from report data, so only absolute http(s) URLs are passed on to the host
+    private static getSafeUrl(hyperlink: string): string {
+        if (!hyperlink) {
+            return null;
+        }
+
+        try {
+            const url: URL = new URL(hyperlink);
+
+            return HyperlinkAdapter.allowedProtocols.indexOf(url.protocol) === -1
+                ? null
+                : url.href;
+        } catch (_) {
+            return null;
+        }
+    }
+
     private hostServices: powerbi.extensibility.visual.IVisualHost;
 
     public set host(host: powerbi.extensibility.visual.IVisualHost) {
@@ -34,19 +54,10 @@ export class HyperlinkAdapter {
     }
 
     public open(hyperlink: string): void {
-        if (!hyperlink) {
-            return;
-        }
+        const url: string = HyperlinkAdapter.getSafeUrl(hyperlink);
 
-        // TODO: We should get rid of window.open once this.hostServices.launchUrl is supported by none iframe mode
-        const wasHyperlinkOpened: boolean = !!window.open(hyperlink, "_blank");
-
-        if (wasHyperlinkOpened) {
-            return;
-        }
-
-        if (this.hostServices && this.hostServices.launchUrl) {
-            this.hostServices.launchUrl(hyperlink);
+        if (url && this.hostServices && this.hostServices.launchUrl) {
+            this.hostServices.launchUrl(url);
         }
     }
 }
