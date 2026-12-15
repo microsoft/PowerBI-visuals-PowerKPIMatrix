@@ -310,7 +310,7 @@ export abstract class DataConverter implements IConverter<IDataRepresentation> {
         return {
             columns: {},
             isDataColumnBasedModel: this.isDataColumnBasedModel,
-            series: {},
+            series: this.createSeriesSet(),
             seriesArray: [],
             seriesDeep: 0,
             type: DataRepresentationTypeEnum.None,
@@ -1122,6 +1122,12 @@ export abstract class DataConverter implements IConverter<IDataRepresentation> {
             level + 1);
     }
 
+    // Series sets are keyed by values from report data (e.g. a category named "__proto__"),
+    // so they must not inherit from Object.prototype
+    private createSeriesSet(): IDataRepresentationSeriesSet {
+        return Object.create(null);
+    }
+
     private createOrGetExistingSeries(
         name: string,
         seriesSet: IDataRepresentationSeriesSet,
@@ -1155,7 +1161,7 @@ export abstract class DataConverter implements IConverter<IDataRepresentation> {
         const series: IDataRepresentationSeries = {
             axisValues: [],
             children: [],
-            childrenSet: {},
+            childrenSet: this.createSeriesSet(),
             hyperlink,
             image,
             level,

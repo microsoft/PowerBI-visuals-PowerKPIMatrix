@@ -30,9 +30,13 @@ import powerbi from "powerbi-visuals-api";
 import { MockISelectionIdBuilder, testDom } from "powerbi-visuals-utils-testutils";
 
 import {
+    IDataRepresentationColumnMapping,
+} from "../src/converter/columnMapping/dataRepresentation/dataRepresentationColumnMapping";
+import {
     ColumnBasedModelConverter,
 } from "../src/converter/data/columnBasedModel/columnBasedModelConverter";
 import { DataConverter } from "../src/converter/data/dataConverter";
+import { IDataRepresentation } from "../src/converter/data/dataRepresentation/dataRepresentation";
 import {
     IDataRepresentationSeries,
 } from "../src/converter/data/dataRepresentation/dataRepresentationSeries";
@@ -283,6 +287,60 @@ describe("Power KPI Matrix", () => {
                 });
             });
         });
+
+        describe("Prototype pollution", () => {
+            const categories: string[] = ["__proto__", "constructor"];
+
+            let objectPrototypePropertyNames: string[];
+            let objectPropertyNames: string[];
+
+            beforeEach(() => {
+                objectPrototypePropertyNames = Object.getOwnPropertyNames(Object.prototype);
+                objectPropertyNames = Object.getOwnPropertyNames(Object);
+            });
+
+            afterEach(() => {
+                // Cleans up after a vulnerable converter so that other specs are not affected
+                removeAddedProperties(Object.prototype, objectPrototypePropertyNames);
+                removeAddedProperties(Object, objectPropertyNames);
+            });
+
+            it("row-based converter should keep categories named __proto__ and constructor as own series", () => {
+                const dataRepresentation: IDataRepresentation = convertCategories(
+                    new RowBasedModelConverter(() => {
+                        return new MockISelectionIdBuilder();
+                    }),
+                    createDataViewWithCategories(categories, true),
+                    undefined,
+                );
+
+                expect(Object.getOwnPropertyNames(Object.prototype)).toEqual(objectPrototypePropertyNames);
+                expect(Object.getOwnPropertyNames(Object)).toEqual(objectPropertyNames);
+
+                expect(Object.keys(dataRepresentation.series).sort()).toEqual(categories);
+                expect(getSeriesNames(dataRepresentation.seriesArray)).toEqual(categories);
+
+                categories.forEach((category: string) => {
+                    expect(dataRepresentation.series[category].hyperlink).toBe(getTestHyperlink(category));
+                });
+            });
+
+            it("column-based converter should keep categories named __proto__ and constructor as own series", () => {
+                const dataRepresentation: IDataRepresentation = convertCategories(
+                    new ColumnBasedModelConverter(() => {
+                        return new MockISelectionIdBuilder();
+                    }),
+                    createDataViewWithCategories(categories, false),
+                    { Actual: {} },
+                );
+
+                expect(Object.getOwnPropertyNames(Object.prototype)).toEqual(objectPrototypePropertyNames);
+                expect(Object.getOwnPropertyNames(Object)).toEqual(objectPropertyNames);
+
+                expect(Object.keys(dataRepresentation.series).sort()).toEqual(["Actual", ...categories]);
+                expect(getSeriesNames(dataRepresentation.seriesArray)).toEqual(["Actual"]);
+            });
+        });
     });
 
     describe("HyperlinkAdapter", () => {
@@ -476,4 +534,86 @@ describe("Power KPI Matrix", () => {
 
 function getTestDOMElement(): ID3Selection<any, any, any, any> {
     return d3Select(testDom("1024", "1280").get(0));
+}
+
+function createDataViewWithCategories(categories: string[], hasMetricNameColumn: boolean): powerbi.DataView {
+    const columns: powerbi.DataViewMetadataColumn[] = [
+        createColumn("Category", "category", { text: true }),
+        createColumn("Hyperlink", "hyperlink", { text: true }),
+        createColumn("Date", "date", { dateTime: true }),
+        createColumn("Actual", "actualValue", { numeric: true }),
+    ];
+
+    if (hasMetricNameColumn) {
+        columns.push(createColumn("Metric", "rowBasedMetricNameColumn", { text: true }));
+    }
+
+    const rows: powerbi.DataViewTableRow[] = categories.map((category: string) => {
+        const row: powerbi.DataViewTableRow = [category, getTestHyperlink(category), new Date(2020, 0, 1), 1];
+
+        if (hasMetricNameColumn) {
+            row.push(category);
+        }
+
+        return row;
+    });
+
+    return {
+        metadata: { columns },
+        table: { columns, rows },
+    };
+}
+
+function createColumn(
+    displayName: string,
+    roleName: string,
+    type: powerbi.ValueTypeDescriptor,
+): powerbi.DataViewMetadataColumn {
+    return {
+        displayName,
+        queryName: `Table.${displayName}`,
+        roles: { [roleName]: true },
+        type,
+    };
+}
+
+function convertCategories(
+    converter: DataConverter,
+    dataView: powerbi.DataView,
+    columnMapping: IDataRepresentationColumnMapping,
+): IDataRepresentation {
+    const settingsState: SettingsState = new SettingsState();
+
+    settingsState.parse(undefined);
+
+    return converter.convert({
+        columnMapping,
+        dataView,
+        settings: (Settings.getDefault() as Settings).parse(dataView),
+        settingsState,
+        viewMode: powerbi.ViewMode.Edit,
+        viewport: { height: 300, width: 300 },
+    });
+}
+
+function getSeriesNames(seriesArray: IDataRepresentationSeries[]): string[] {
+    return seriesArray
+        .map((series: IDataRepresentationSeries) => {
+            return series.name;
+        })
+        .sort();
+}
+
+function getTestHyperlink(category: string): string {
+    return `https://example.com/${category}`;
+}
+
+function removeAddedProperties(target: any, originalPropertyNames: string[]): void {
+    Object.getOwnPropertyNames(target)
+        .filter((propertyName: string) => {
+            return originalPropertyNames.indexOf(propertyName) === -1;
+        })
+        .forEach((propertyName: string) => {
+            delete target[propertyName];
+        });
 }
