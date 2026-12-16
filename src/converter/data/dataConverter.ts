@@ -360,7 +360,9 @@ export abstract class DataConverter implements IConverter<IDataRepresentation> {
         columns: powerbi.DataViewMetadataColumn[],
         row: powerbi.DataViewTableRow,
     ): IColumnValues {
-        const columnValues: IColumnValues = {};
+        // Values are keyed by column display names from report data (e.g. a measure named "__proto__"),
+        // so the maps must not inherit from Object.prototype
+        const columnValues: IColumnValues = Object.create(null);
 
         row.forEach((value: any, valueIndex: number) => {
             const column: powerbi.DataViewMetadataColumn = columns[valueIndex];
@@ -369,7 +371,7 @@ export abstract class DataConverter implements IConverter<IDataRepresentation> {
                 Object.keys(columns[valueIndex].roles)
                     .forEach((roleName: string) => {
                         if (!columnValues[roleName]) {
-                            columnValues[roleName] = {};
+                            columnValues[roleName] = Object.create(null);
                         }
 
                         if (!columnValues[roleName][column.displayName]) {

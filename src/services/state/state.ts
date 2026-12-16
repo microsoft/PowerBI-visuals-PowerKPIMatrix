@@ -42,4 +42,10 @@ export abstract class State<StateType> {
             return "";
         }
     }
+
+    // States are keyed by values from report data (e.g. a series named "__proto__"),
+    // so they must not inherit from Object.prototype
+    protected createDictionary<T>(...sources: T[]): T {
+        return Object.assign(Object.create(null), ...sources);
+    }
 }

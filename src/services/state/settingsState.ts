@@ -39,12 +39,12 @@ export class SettingsState extends State<ISettingsState> {
     public get hasBeenUpdated(): boolean {
         return !this.areStatesEqual(
             this.state,
-            { ...this.state, ...this.tempState },
+            this.createDictionary(this.state, this.tempState),
         );
     }
 
     private maxNumberOfSupportedSeriesToBeSerialized: number = 20;
-    private tempState: ISettingsState = {};
+    private tempState: ISettingsState = this.createDictionary<ISettingsState>();
 
     public setSeriesSettings(seriesName: string, settings: SeriesSettings) {
         if (this.tempState[seriesName]) {
@@ -59,14 +59,11 @@ export class SettingsState extends State<ISettingsState> {
     }
 
     public reset() {
-        this.tempState = {};
+        this.tempState = this.createDictionary<ISettingsState>();
     }
 
     public save(): ISettingsServiceItem[] {
-        const state: ISettingsState = {
-            ...this.state,
-            ...this.tempState,
-        };
+        const state: ISettingsState = this.createDictionary(this.state, this.tempState);
 
         const serializedState: string = this.serializeState(state);
 
@@ -84,7 +81,7 @@ export class SettingsState extends State<ISettingsState> {
     public parse(value: ISettingsState): void {
         this.reset();
 
-        super.parse(value);
+        super.parse(this.createDictionary(value));
     }
 
     protected serializeState(state: ISettingsState): string {
@@ -92,12 +89,11 @@ export class SettingsState extends State<ISettingsState> {
             .slice(0, this.maxNumberOfSupportedSeriesToBeSerialized)
             .reduce(
                 (currentState: ISettingsState, propertyName: string) => {
-                    return {
-                        ...currentState,
-                        [propertyName]: state[propertyName],
-                    };
+                    currentState[propertyName] = state[propertyName];
+
+                    return currentState;
                 },
-                {},
+                this.createDictionary<ISettingsState>(),
             );
 
         return super.serializeState(stateToBeSerialized);

@@ -37,7 +37,7 @@ export class ColumnMappingState extends State<IDataRepresentationColumnMapping> 
     constructor() {
         super();
 
-        this.state = {};
+        this.state = this.createDictionary<IDataRepresentationColumnMapping>();
     }
 
     public setRow(rowName: string): ColumnMappingState {
@@ -93,5 +93,9 @@ export class ColumnMappingState extends State<IDataRepresentationColumnMapping> 
             },
             selectionId: null,
         }];
+    }
+
+    public parse(state: IDataRepresentationColumnMapping): void {
+        super.parse(this.createDictionary(state));
     }
 }

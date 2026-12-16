@@ -29,6 +29,7 @@ import { select as d3Select, Selection as ID3Selection } from "d3-selection";
 import powerbi from "powerbi-visuals-api";
 import { MockISelectionIdBuilder, testDom } from "powerbi-visuals-utils-testutils";
 
+import { comparisonValueColumn } from "../src/columns/comparisonValueColumn";
 import {
     IDataRepresentationColumnMapping,
 } from "../src/converter/columnMapping/dataRepresentation/dataRepresentationColumnMapping";
@@ -47,10 +48,12 @@ import { RowBasedModelConverter } from "../src/converter/data/rowBasedModel/rowB
 import { HyperlinkAdapter } from "../src/hyperlink/hyperlinkAdapter";
 import { ModalWindowService } from "../src/services/modalWindowService";
 import { ScaleService } from "../src/services/scaleService";
+import { ColumnMappingState } from "../src/services/state/columnMappingState";
 import { SettingsState } from "../src/services/state/settingsState";
 import {
     IKPIIndicatorSettings, KPIIndicatorSettings,
 } from "../src/settings/descriptors/kpi/kpiIndicatorSettings";
+import { SeriesSettings } from "../src/settings/seriesSettings";
 import { Settings } from "../src/settings/settings";
 import { LazyComponent } from "../src/visualComponent/lazyComponent";
 import { IVisualComponent } from "../src/visualComponent/visualComponent";
@@ -287,40 +290,42 @@ describe("Power KPI Matrix", () => {
                 });
             });
         });
+    });
 
-        describe("Prototype pollution", () => {
-            const categories: string[] = ["__proto__", "constructor"];
+    describe("Prototype pollution", () => {
+        const names: string[] = ["__proto__", "constructor"];
 
-            let objectPrototypePropertyNames: string[];
-            let objectPropertyNames: string[];
+        let objectPrototypePropertyNames: string[];
+        let objectPropertyNames: string[];
 
-            beforeEach(() => {
-                objectPrototypePropertyNames = Object.getOwnPropertyNames(Object.prototype);
-                objectPropertyNames = Object.getOwnPropertyNames(Object);
-            });
+        beforeEach(() => {
+            objectPrototypePropertyNames = Object.getOwnPropertyNames(Object.prototype);
+            objectPropertyNames = Object.getOwnPropertyNames(Object);
+        });
 
-            afterEach(() => {
-                // Cleans up after a vulnerable converter so that other specs are not affected
-                removeAddedProperties(Object.prototype, objectPrototypePropertyNames);
-                removeAddedProperties(Object, objectPropertyNames);
-            });
+        afterEach(() => {
+            // Cleans up after vulnerable code so that other specs are not affected
+            removeAddedProperties(Object.prototype, objectPrototypePropertyNames);
+            removeAddedProperties(Object, objectPropertyNames);
+        });
 
+        describe("DataConverter", () => {
             it("row-based converter should keep categories named __proto__ and constructor as own series", () => {
                 const dataRepresentation: IDataRepresentation = convertCategories(
                     new RowBasedModelConverter(() => {
                         return new MockISelectionIdBuilder();
                     }),
-                    createDataViewWithCategories(categories, true),
+                    createDataViewWithCategories(names, true),
                     undefined,
                 );
 
                 expect(Object.getOwnPropertyNames(Object.prototype)).toEqual(objectPrototypePropertyNames);
                 expect(Object.getOwnPropertyNames(Object)).toEqual(objectPropertyNames);
 
-                expect(Object.keys(dataRepresentation.series).sort()).toEqual(categories);
-                expect(getSeriesNames(dataRepresentation.seriesArray)).toEqual(categories);
+                expect(Object.keys(dataRepresentation.series).sort()).toEqual(names);
+                expect(getSeriesNames(dataRepresentation.seriesArray)).toEqual(names);
 
-                categories.forEach((category: string) => {
+                names.forEach((category: string) => {
                     expect(dataRepresentation.series[category].hyperlink).toBe(getTestHyperlink(category));
                 });
             });
@@ -330,15 +335,110 @@ describe("Power KPI Matrix", () => {
                     new ColumnBasedModelConverter(() => {
                         return new MockISelectionIdBuilder();
                     }),
-                    createDataViewWithCategories(categories, false),
+                    createDataViewWithCategories(names, false),
                     { Actual: {} },
                 );
 
                 expect(Object.getOwnPropertyNames(Object.prototype)).toEqual(objectPrototypePropertyNames);
                 expect(Object.getOwnPropertyNames(Object)).toEqual(objectPropertyNames);
 
-                expect(Object.keys(dataRepresentation.series).sort()).toEqual(["Actual", ...categories]);
+                expect(Object.keys(dataRepresentation.series).sort()).toEqual(["Actual", ...names]);
                 expect(getSeriesNames(dataRepresentation.seriesArray)).toEqual(["Actual"]);
+            });
+
+            it("column-based converter should keep actual value columns named __proto__ and constructor as own series", () => {
+                const columns: powerbi.DataViewMetadataColumn[] = [
+                    createColumn("Date", "date", { dateTime: true }),
+                    ...names.map((name: string) => {
+                        return createColumn(name, "actualValue", { numeric: true });
+                    }),
+                ];
+
+                const dataRepresentation: IDataRepresentation = convertCategories(
+                    new ColumnBasedModelConverter(() => {
+                        return new MockISelectionIdBuilder();
+                    }),
+                    {
+                        metadata: { columns },
+                        table: { columns, rows: [[new Date(2020, 0, 1), 1, 2]] },
+                    },
+                    new ColumnMappingState().applyDefaultRows(names).getColumnMapping(),
+                );
+
+                expect(Object.getOwnPropertyNames(Object.prototype)).toEqual(objectPrototypePropertyNames);
+                expect(Object.getOwnPropertyNames(Object)).toEqual(objectPropertyNames);
+
+                expect(getSeriesNames(dataRepresentation.seriesArray)).toEqual(names);
+
+                names.forEach((name: string, nameIndex: number) => {
+                    expect(dataRepresentation.series[name].currentValue).toBe(nameIndex + 1);
+                });
+            });
+        });
+
+        describe("ColumnMappingState", () => {
+            it("should keep rows named __proto__ and constructor as own rows", () => {
+                const columnMappingState: ColumnMappingState = new ColumnMappingState();
+
+                mapComparisonValues(columnMappingState, names);
+
+                expect(Object.getOwnPropertyNames(Object.prototype)).toEqual(objectPrototypePropertyNames);
+                expect(Object.getOwnPropertyNames(Object)).toEqual(objectPropertyNames);
+
+                expect(Object.keys(columnMappingState.getColumnMapping()).sort()).toEqual(names);
+                expect(getComparisonValues(columnMappingState, names)).toEqual(["__proto__ target", "constructor target"]);
+            });
+
+            it("should save and restore rows named __proto__ and constructor", () => {
+                const rowNames: string[] = ["Sales", ...names];
+                const columnMappingState: ColumnMappingState = new ColumnMappingState();
+                const restoredColumnMappingState: ColumnMappingState = new ColumnMappingState();
+
+                // A plain object, like a saved state after JSON.parse
+                columnMappingState.parse({ Sales: { [comparisonValueColumn.name]: "Sales target" } });
+                mapComparisonValues(columnMappingState, names);
+
+                restoredColumnMappingState.parse(JSON.parse(columnMappingState.save()[0].properties.columnMapping));
+
+                expect(Object.getOwnPropertyNames(Object.prototype)).toEqual(objectPrototypePropertyNames);
+                expect(Object.getOwnPropertyNames(Object)).toEqual(objectPropertyNames);
+
+                expect(Object.keys(restoredColumnMappingState.getColumnMapping()).sort()).toEqual(rowNames);
+                expect(getComparisonValues(restoredColumnMappingState, rowNames))
+                    .toEqual(["Sales target", "__proto__ target", "constructor target"]);
+            });
+        });
+
+        describe("SettingsState", () => {
+            it("should not return inherited properties as series settings", () => {
+                const settingsState: SettingsState = new SettingsState();
+
+                settingsState.parse(undefined);
+
+                names.forEach((seriesName: string) => {
+                    expect(settingsState.getSeriesSettings(seriesName)).toBeUndefined();
+                });
+            });
+
+            it("should save and restore settings of series named __proto__ and constructor", () => {
+                const seriesSettings: SeriesSettings = SeriesSettings.getDefault() as SeriesSettings;
+                const expectedSeriesSettings: powerbi.DataViewObjects = JSON.parse(JSON.stringify(seriesSettings));
+                const settingsState: SettingsState = new SettingsState();
+                const restoredSettingsState: SettingsState = new SettingsState();
+
+                settingsState.parse(undefined);
+
+                names.forEach((seriesName: string) => {
+                    settingsState.setSeriesSettings(seriesName, seriesSettings);
+                });
+
+                expect(settingsState.hasBeenUpdated).toBe(true);
+
+                restoredSettingsState.parse(JSON.parse(settingsState.save()[0].properties.settings));
+
+                names.forEach((seriesName: string) => {
+                    expect(restoredSettingsState.getSeriesSettings(seriesName)).toEqual(expectedSeriesSettings);
+                });
             });
         });
     });
@@ -606,6 +706,23 @@ function getSeriesNames(seriesArray: IDataRepresentationSeries[]): string[] {
 
 function getTestHyperlink(category: string): string {
     return `https://example.com/${category}`;
+}
+
+function mapComparisonValues(columnMappingState: ColumnMappingState, rowNames: string[]): void {
+    rowNames.forEach((rowName: string) => {
+        columnMappingState
+            .setRow(rowName)
+            .setCurrentRowName(rowName)
+            .setColumn(comparisonValueColumn.name, `${rowName} target`);
+    });
+}
+
+function getComparisonValues(columnMappingState: ColumnMappingState, rowNames: string[]): string[] {
+    return rowNames.map((rowName: string) => {
+        return columnMappingState
+            .setCurrentRowName(rowName)
+            .getSelectedValueByColumnName(comparisonValueColumn.name);
+    });
 }
 
 function removeAddedProperties(target: any, originalPropertyNames: string[]): void {
