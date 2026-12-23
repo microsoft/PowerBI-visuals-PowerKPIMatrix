@@ -361,30 +361,56 @@ export abstract class DataConverter implements IConverter<IDataRepresentation> {
         row: powerbi.DataViewTableRow,
     ): IColumnValues {
         const columnValues: IColumnValues = {};
+        const valueIndexesByRole: { [roleName: string]: number[] } = {};
 
         row.forEach((value: any, valueIndex: number) => {
-            const column: powerbi.DataViewMetadataColumn = columns[valueIndex];
+            const roles = columns[valueIndex].roles;
 
-            if (columns[valueIndex].roles) {
-                Object.keys(columns[valueIndex].roles)
-                    .forEach((roleName: string) => {
-                        if (!columnValues[roleName]) {
-                            columnValues[roleName] = {};
-                        }
+            if (roles) {
+                Object.keys(roles).forEach((roleName: string) => {
+                    if (!valueIndexesByRole[roleName]) {
+                        valueIndexesByRole[roleName] = [];
+                    }
 
-                        if (!columnValues[roleName][column.displayName]) {
-                            columnValues[roleName][column.displayName] = {
-                                format: column.format,
-                            };
-                        }
-
-                        if (column.type && column.type.dateTime && typeof value === "string") {
-                            columnValues[roleName][column.displayName].value = new Date(value);
-                        } else {
-                            columnValues[roleName][column.displayName].value = value;
-                        }
-                    });
+                    valueIndexesByRole[roleName].push(valueIndex);
+                });
             }
+        });
+
+        Object.keys(valueIndexesByRole).forEach((roleName: string) => {
+            // The query column order is the order the fields were added, so use the order of the field well.
+            const getWellIndex = (valueIndex: number): number => {
+                // rolesIndex is missing from the typings of the API version used here
+                const rolesIndex: { [roleName: string]: number[] } = (columns[valueIndex] as any).rolesIndex;
+                const wellIndexes: number[] = rolesIndex && rolesIndex[roleName];
+
+                return wellIndexes && wellIndexes.length ? wellIndexes[0] : Number.MAX_SAFE_INTEGER;
+            };
+
+            valueIndexesByRole[roleName]
+                .sort((first: number, second: number) => {
+                    return (getWellIndex(first) - getWellIndex(second)) || (first - second);
+                })
+                .forEach((valueIndex: number) => {
+                    const column: powerbi.DataViewMetadataColumn = columns[valueIndex];
+                    const value: any = row[valueIndex];
+
+                    if (!columnValues[roleName]) {
+                        columnValues[roleName] = {};
+                    }
+
+                    if (!columnValues[roleName][column.displayName]) {
+                        columnValues[roleName][column.displayName] = {
+                            format: column.format,
+                        };
+                    }
+
+                    if (column.type && column.type.dateTime && typeof value === "string") {
+                        columnValues[roleName][column.displayName].value = new Date(value);
+                    } else {
+                        columnValues[roleName][column.displayName].value = value;
+                    }
+                });
         });
 
         return columnValues;
