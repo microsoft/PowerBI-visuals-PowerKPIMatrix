@@ -387,10 +387,14 @@ export abstract class DataConverter implements IConverter<IDataRepresentation> {
                 return wellIndexes && wellIndexes.length ? wellIndexes[0] : Number.MAX_SAFE_INTEGER;
             };
 
-            valueIndexesByRole[roleName]
-                .sort((first: number, second: number) => {
+            // Other roles (e.g. Actual Value) keep the query order. Their column order drives the metric order and the formatting.
+            if (this.getRolesPairedByCategoryLevel().indexOf(roleName) !== -1) {
+                valueIndexesByRole[roleName].sort((first: number, second: number) => {
                     return (getWellIndex(first) - getWellIndex(second)) || (first - second);
-                })
+                });
+            }
+
+            valueIndexesByRole[roleName]
                 .forEach((valueIndex: number) => {
                     const column: powerbi.DataViewMetadataColumn = columns[valueIndex];
                     const value: any = row[valueIndex];
@@ -1007,6 +1011,16 @@ export abstract class DataConverter implements IConverter<IDataRepresentation> {
         }
 
         return series;
+    }
+
+    // Roles whose values are matched with each other by the index of the category level
+    private getRolesPairedByCategoryLevel(): string[] {
+        return [
+            categoryColumn.name,
+            hyperlinkColumn.name,
+            imageColumn.name,
+            sortOrderColumn.name,
+        ];
     }
 
     private parseCategorySet(
