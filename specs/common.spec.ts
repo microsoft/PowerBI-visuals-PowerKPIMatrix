@@ -207,6 +207,50 @@ describe("Power KPI Matrix", () => {
                 }).not.toThrow();
             });
 
+            describe("getColumnValues", () => {
+                it("should order values of a role by the field well order, not by the query order", () => {
+                    // "Link Text" was removed and added back, so it is the last column of the query
+                    const columns: any[] = [
+                        { displayName: "Category", roles: { category: true }, rolesIndex: { category: [0] } },
+                        { displayName: "Subcat Link", roles: { hyperlink: true }, rolesIndex: { hyperlink: [1] } },
+                        { displayName: "Cat Link", roles: { hyperlink: true }, rolesIndex: { hyperlink: [2] } },
+                        { displayName: "Link Text", roles: { hyperlink: true }, rolesIndex: { hyperlink: [0] } },
+                    ];
+
+                    const columnValues = (converter as any).getColumnValues(
+                        columns,
+                        ["KPI", "https://onedrive.com", "https://microsoft.com", "https://skype.com"],
+                    );
+
+                    expect(Object.keys(columnValues.hyperlink)).toEqual(["Link Text", "Subcat Link", "Cat Link"]);
+                    expect(columnValues.hyperlink["Link Text"].value).toBe("https://skype.com");
+                });
+
+                it("should keep the query order if rolesIndex is not specified", () => {
+                    const columns: any[] = [
+                        { displayName: "B", roles: { hyperlink: true } },
+                        { displayName: "A", roles: { hyperlink: true } },
+                    ];
+
+                    const columnValues = (converter as any).getColumnValues(columns, ["b", "a"]);
+
+                    expect(Object.keys(columnValues.hyperlink)).toEqual(["B", "A"]);
+                });
+
+                it("should keep the query order of the Actual Value columns, even if rolesIndex differs", () => {
+                    const columns: any[] = [
+                        { displayName: "Sales", format: "0.0,,\"M\"", roles: { actualValue: true }, rolesIndex: { actualValue: [1] } },
+                        { displayName: "Profit", format: "0.0,\"K\"", roles: { actualValue: true }, rolesIndex: { actualValue: [0] } },
+                    ];
+
+                    const columnValues = (converter as any).getColumnValues(columns, [1, 2]);
+
+                    expect(Object.keys(columnValues.actualValue)).toEqual(["Sales", "Profit"]);
+                    expect(columnValues.actualValue.Sales.format).toBe("0.0,,\"M\"");
+                    expect(columnValues.actualValue.Profit.format).toBe("0.0,\"K\"");
+                });
+            });
+
             describe("deepSearchSeries", () => {
                 it("should find nodes properly if there're duplicates on the same level", () => {
                     const powebiTest: IDataRepresentationSeries = {
