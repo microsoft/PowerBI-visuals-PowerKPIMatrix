@@ -1,5 +1,7 @@
 ## 3.1.2
 * Fixed Hyperlink, Image and Sort Order values being matched to the wrong category level after a field is removed and added back. Values now follow the field well order.
+* Hyperlinks open only http and https URLs.
+* Protected against prototype pollution from report data and saved state.
 
 ## 3.1.1
 * Conditional loading of `core-js/stable` only for sandbox mode
