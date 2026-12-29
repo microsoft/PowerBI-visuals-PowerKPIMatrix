@@ -310,7 +310,7 @@ export abstract class DataConverter implements IConverter<IDataRepresentation> {
         return {
             columns: {},
             isDataColumnBasedModel: this.isDataColumnBasedModel,
-            series: {},
+            series: this.createSeriesSet(),
             seriesArray: [],
             seriesDeep: 0,
             type: DataRepresentationTypeEnum.None,
@@ -360,31 +360,63 @@ export abstract class DataConverter implements IConverter<IDataRepresentation> {
         columns: powerbi.DataViewMetadataColumn[],
         row: powerbi.DataViewTableRow,
     ): IColumnValues {
-        const columnValues: IColumnValues = {};
+        // Values are keyed by column display names from report data (e.g. a measure named "__proto__"),
+        // so the maps must not inherit from Object.prototype
+        const columnValues: IColumnValues = Object.create(null);
+        const valueIndexesByRole: { [roleName: string]: number[] } = {};
 
         row.forEach((value: any, valueIndex: number) => {
-            const column: powerbi.DataViewMetadataColumn = columns[valueIndex];
+            const roles = columns[valueIndex].roles;
 
-            if (columns[valueIndex].roles) {
-                Object.keys(columns[valueIndex].roles)
-                    .forEach((roleName: string) => {
-                        if (!columnValues[roleName]) {
-                            columnValues[roleName] = {};
-                        }
+            if (roles) {
+                Object.keys(roles).forEach((roleName: string) => {
+                    if (!valueIndexesByRole[roleName]) {
+                        valueIndexesByRole[roleName] = [];
+                    }
 
-                        if (!columnValues[roleName][column.displayName]) {
-                            columnValues[roleName][column.displayName] = {
-                                format: column.format,
-                            };
-                        }
-
-                        if (column.type && column.type.dateTime && typeof value === "string") {
-                            columnValues[roleName][column.displayName].value = new Date(value);
-                        } else {
-                            columnValues[roleName][column.displayName].value = value;
-                        }
-                    });
+                    valueIndexesByRole[roleName].push(valueIndex);
+                });
             }
+        });
+
+        Object.keys(valueIndexesByRole).forEach((roleName: string) => {
+            // The query column order is the order the fields were added, so use the order of the field well.
+            const getWellIndex = (valueIndex: number): number => {
+                // rolesIndex is missing from the typings of the API version used here
+                const rolesIndex: { [roleName: string]: number[] } = (columns[valueIndex] as any).rolesIndex;
+                const wellIndexes: number[] = rolesIndex && rolesIndex[roleName];
+
+                return wellIndexes && wellIndexes.length ? wellIndexes[0] : Number.MAX_SAFE_INTEGER;
+            };
+
+            // Other roles (e.g. Actual Value) keep the query order. Their column order drives the metric order and the formatting.
+            if (this.getRolesPairedByCategoryLevel().indexOf(roleName) !== -1) {
+                valueIndexesByRole[roleName].sort((first: number, second: number) => {
+                    return (getWellIndex(first) - getWellIndex(second)) || (first - second);
+                });
+            }
+
+            valueIndexesByRole[roleName]
+                .forEach((valueIndex: number) => {
+                    const column: powerbi.DataViewMetadataColumn = columns[valueIndex];
+                    const value: any = row[valueIndex];
+
+                    if (!columnValues[roleName]) {
+                        columnValues[roleName] = Object.create(null);
+                    }
+
+                    if (!columnValues[roleName][column.displayName]) {
+                        columnValues[roleName][column.displayName] = {
+                            format: column.format,
+                        };
+                    }
+
+                    if (column.type && column.type.dateTime && typeof value === "string") {
+                        columnValues[roleName][column.displayName].value = new Date(value);
+                    } else {
+                        columnValues[roleName][column.displayName].value = value;
+                    }
+                });
         });
 
         return columnValues;
@@ -983,6 +1015,16 @@ export abstract class DataConverter implements IConverter<IDataRepresentation> {
         return series;
     }
 
+    // Roles whose values are matched with each other by the index of the category level
+    private getRolesPairedByCategoryLevel(): string[] {
+        return [
+            categoryColumn.name,
+            hyperlinkColumn.name,
+            imageColumn.name,
+            sortOrderColumn.name,
+        ];
+    }
+
     private parseCategorySet(
         columnValues: IColumnValues,
         defaultCategoryName: string,
@@ -1122,6 +1164,12 @@ export abstract class DataConverter implements IConverter<IDataRepresentation> {
             level + 1);
     }
 
+    // Series sets are keyed by values from report data (e.g. a category named "__proto__"),
+    // so they must not inherit from Object.prototype
+    private createSeriesSet(): IDataRepresentationSeriesSet {
+        return Object.create(null);
+    }
+
     private createOrGetExistingSeries(
         name: string,
         seriesSet: IDataRepresentationSeriesSet,
@@ -1155,7 +1203,7 @@ export abstract class DataConverter implements IConverter<IDataRepresentation> {
         const series: IDataRepresentationSeries = {
             axisValues: [],
             children: [],
-            childrenSet: {},
+            childrenSet: this.createSeriesSet(),
             hyperlink,
             image,
             level,
