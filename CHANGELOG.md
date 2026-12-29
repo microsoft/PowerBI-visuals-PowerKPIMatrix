@@ -1,3 +1,6 @@
+## 3.1.3
+* Fixed metric-specific formatting of one metric showing on another metric after the report is saved (column-based data model). The formatting is now bound to the metric's measure instead of the table row at the metric's position. Metric-specific formatting set with an earlier version in a column-based matrix must be set again.
+
 ## 3.1.2
 * Fixed Hyperlink, Image and Sort Order values being matched to the wrong category level after a field is removed and added back. Values now follow the field well order.
 

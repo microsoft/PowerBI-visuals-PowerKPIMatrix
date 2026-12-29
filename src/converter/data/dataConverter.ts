@@ -74,6 +74,7 @@ export interface IHyperlinkSet {
 export interface IColumnValue {
     value?: any;
     format?: string;
+    column?: powerbi.DataViewMetadataColumn;
 }
 
 export interface IColumnValues {
@@ -407,6 +408,7 @@ export abstract class DataConverter implements IConverter<IDataRepresentation> {
 
                     if (!columnValues[roleName][column.displayName]) {
                         columnValues[roleName][column.displayName] = {
+                            column,
                             format: column.format,
                         };
                     }
@@ -726,6 +728,7 @@ export abstract class DataConverter implements IConverter<IDataRepresentation> {
         type: DataRepresentationTypeEnum,
         viewMode: powerbi.ViewMode,
         createSelectionIdBuilder: () => powerbi.visuals.ISelectionIdBuilder,
+        measureColumn?: powerbi.DataViewMetadataColumn,
     ): IDataRepresentationSeries {
         let series: IDataRepresentationSeries = this.deepSearchSeries(
             seriesSet,
@@ -746,20 +749,27 @@ export abstract class DataConverter implements IConverter<IDataRepresentation> {
         }
 
         if (series && !series.hasBeenFilled) {
-            const selectionId: powerbi.visuals.ISelectionId = createSelectionIdBuilder()
-                .withCategory(
-                    {
-                        identity: identities || [],
-                        source: {
-                            displayName: series.name || identityQueryName,
-                            queryName: identityQueryName,
+            // A series of the column-based model is a measure and has no table row of its own, so its
+            // metric-specific settings are bound to the measure. Binding them to the table row at the
+            // measure's position made them follow whichever row happened to be there (bug 2585283).
+            const selectionId: powerbi.visuals.ISelectionId = measureColumn
+                ? createSelectionIdBuilder()
+                    .withMeasure(measureColumn.queryName)
+                    .createSelectionId()
+                : createSelectionIdBuilder()
+                    .withCategory(
+                        {
+                            identity: identities || [],
+                            source: {
+                                displayName: series.name || identityQueryName,
+                                queryName: identityQueryName,
+                            },
+                            values: [],
                         },
-                        values: [],
-                    },
-                    identityIndex,
-                )
-                .withMeasure(identityQueryName)
-                .createSelectionId();
+                        identityIndex,
+                    )
+                    .withMeasure(identityQueryName)
+                    .createSelectionId();
 
             const settings: SeriesSettings = SeriesSettings.getDefault() as SeriesSettings;
 
@@ -772,10 +782,14 @@ export abstract class DataConverter implements IConverter<IDataRepresentation> {
                 }
             }
 
-            const parsedObjects: powerbi.DataViewObjects = (rows
+            const rowObjects: powerbi.DataViewObjects = rows
                 && rows[identityIndex]
                 && rows[identityIndex].objects
-                && rows[identityIndex].objects[0])
+                && rows[identityIndex].objects[0];
+
+            const parsedObjects: powerbi.DataViewObjects = (measureColumn
+                ? measureColumn.objects
+                : rowObjects)
                 || {};
 
             const serializedObjects: powerbi.DataViewObjects = settingsState.getSeriesSettings(series.name)

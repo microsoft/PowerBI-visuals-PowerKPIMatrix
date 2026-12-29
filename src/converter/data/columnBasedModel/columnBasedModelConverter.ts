@@ -108,6 +108,8 @@ export class ColumnBasedModelConverter extends DataConverter {
             if (columnValues[actualValueColumn.name]) {
                 Object.keys(columnValues[actualValueColumn.name]).forEach((columnName: string, columnIndex: number) => {
                     if (columnMapping[columnName]) {
+                        const columnValue: IColumnValue = columnValues[actualValueColumn.name][columnName];
+
                         const series: IDataRepresentationSeries
                             = this.getSeriesByDisplayName(
                                 dataRepresentation.series,
@@ -123,9 +125,8 @@ export class ColumnBasedModelConverter extends DataConverter {
                                 dataRepresentation.type,
                                 viewMode,
                                 this.createSelectionIdBuilder,
+                                columnValue && columnValue.column,
                             );
-
-                        const columnValue: IColumnValue = columnValues[actualValueColumn.name][columnName];
 
                         const currentValue: number = columnValue && columnValue.value;
                         const currentFormat: string = columnValue && columnValue.format;

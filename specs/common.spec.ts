@@ -418,6 +418,37 @@ describe("Power KPI Matrix", () => {
                     expect(dataRepresentation.series[name].currentValue).toBe(nameIndex + 1);
                 });
             });
+
+            it("column-based converter should bind metric-specific settings to the measure, not to the table row at its position", () => {
+                const profitColumn: powerbi.DataViewMetadataColumn = {
+                    ...createColumn("Profit", "actualValue", { numeric: true }),
+                    objects: { kpiIndicatorValue: { isShown: false } },
+                };
+
+                const columns: powerbi.DataViewMetadataColumn[] = [
+                    createColumn("Date", "date", { dateTime: true }),
+                    createColumn("Sales", "actualValue", { numeric: true }),
+                    profitColumn,
+                ];
+
+                // Settings of another metric that the host matched to the first table row (bug 2585283)
+                const rows: any[] = [[new Date(2020, 0, 1), 1, 2]];
+                rows[0].objects = [{ kpiIndicatorValue: { isShown: false } }];
+
+                const dataRepresentation: IDataRepresentation = convertCategories(
+                    new ColumnBasedModelConverter(() => {
+                        return new MockISelectionIdBuilder();
+                    }),
+                    {
+                        metadata: { columns },
+                        table: { columns, rows },
+                    },
+                    new ColumnMappingState().applyDefaultRows(["Sales", "Profit"]).getColumnMapping(),
+                );
+
+                expect(dataRepresentation.series.Sales.settings.kpiIndicatorValue.isShown).toBe(true);
+                expect(dataRepresentation.series.Profit.settings.kpiIndicatorValue.isShown).toBe(false);
+            });
         });
 
         describe("ColumnMappingState", () => {
