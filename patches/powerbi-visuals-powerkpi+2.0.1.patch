@@ -1,0 +1,29 @@
+diff --git a/node_modules/powerbi-visuals-powerkpi/src/converter/dataConverter.ts b/node_modules/powerbi-visuals-powerkpi/src/converter/dataConverter.ts
+index 0db1480..2d93ce9 100644
+--- a/node_modules/powerbi-visuals-powerkpi/src/converter/dataConverter.ts
++++ b/node_modules/powerbi-visuals-powerkpi/src/converter/dataConverter.ts
+@@ -624,11 +624,11 @@ export class DataConverter
+             axis.max = value;
+         }
+ 
+-        if (value !== null && value < axis.min) {
++        if (value !== null && value < (axis.min as number)) {
+             axis.min = value;
+         }
+ 
+-        if (value !== null && value > axis.max) {
++        if (value !== null && value > (axis.max as number)) {
+             axis.max = value;
+         }
+     }
+diff --git a/node_modules/powerbi-visuals-powerkpi/src/settings/descriptors/tooltip/tooltipDescriptor.ts b/node_modules/powerbi-visuals-powerkpi/src/settings/descriptors/tooltip/tooltipDescriptor.ts
+index 5c4b0c4..24323d4 100644
+--- a/node_modules/powerbi-visuals-powerkpi/src/settings/descriptors/tooltip/tooltipDescriptor.ts
++++ b/node_modules/powerbi-visuals-powerkpi/src/settings/descriptors/tooltip/tooltipDescriptor.ts
+@@ -27,5 +27,6 @@
+ import { NumberDescriptorBase } from "../numberDescriptorBase";
+ 
+ export class TooltipDescriptor extends NumberDescriptorBase {
++    // @ts-ignore TS2610: assigning through the inherited 'show' setter is intended (target ES2015, no define semantics)
+     public show: boolean = true;
+ }

@@ -27,7 +27,7 @@
 import powerbi from "powerbi-visuals-api";
 
 export class HyperlinkAdapter {
-    // tslint:disable-next-line:no-http-string
+    // eslint-disable-next-line powerbi-visuals/no-http-string
     private static allowedProtocols: string[] = ["http:", "https:"];
 
     // Hyperlinks come from report data, so only absolute http(s) URLs are passed on to the host

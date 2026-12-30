@@ -1,5 +1,3 @@
-import { any } from "bluebird";
-
 /**
  *  Power BI Visualizations
  *

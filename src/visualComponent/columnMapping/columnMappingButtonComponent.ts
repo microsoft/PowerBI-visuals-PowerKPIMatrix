@@ -29,7 +29,7 @@ import { Selection } from "d3-selection";
 import { CssConstants } from "powerbi-visuals-utils-svgutils";
 
 import { BaseComponent } from "../baseComponent";
-import { IVisualComponentRenderOptionsBase } from "../VisualComponentRenderOptionsBase";
+import { IVisualComponentRenderOptionsBase } from "../visualComponentRenderOptionsBase";
 
 import { IColumnMappingButtonConstructorOptions } from "./columnMappingButtonConstructorOptions";
 
