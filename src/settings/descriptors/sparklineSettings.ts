@@ -25,7 +25,7 @@
  */
 
 import { LabelSettings } from "./labelSettings";
-import { ISettingsWithParser } from "./SettingsWithParser";
+import { ISettingsWithParser } from "./settingsWithParser";
 
 export enum LineStyle {
     solidLine = "solidLine",

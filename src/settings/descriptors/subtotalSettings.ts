@@ -25,7 +25,7 @@
  */
 
 import { SettingsPropertyBase } from "./settingsPropertyBase";
-import { ISettingsWithParser } from "./SettingsWithParser";
+import { ISettingsWithParser } from "./settingsWithParser";
 
 export enum SubtotalType {
     SumOfItems,

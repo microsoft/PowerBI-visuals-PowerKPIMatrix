@@ -1,3 +1,8 @@
+## 3.2.0.0
+* API 5.11.0
+* Updated `powerbi-visuals-tools` to 7.1.1, webpack 5, Karma 6 and TypeScript 5
+* Replaced TSLint with ESLint (`eslint-plugin-powerbi-visuals`)
+
 ## 3.1.2
 * Fixed Hyperlink, Image and Sort Order values being matched to the wrong category level after a field is removed and added back. Values now follow the field well order.
 * Hyperlinks open only http and https URLs.

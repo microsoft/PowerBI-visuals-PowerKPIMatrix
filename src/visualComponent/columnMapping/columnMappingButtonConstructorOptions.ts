@@ -24,8 +24,8 @@
  *  THE SOFTWARE.
  */
 
-import { IVisualComponentConstructorOptions } from "../VisualComponentConstructorOptions";
-import { IVisualComponentRenderOptionsBase } from "../VisualComponentRenderOptionsBase";
+import { IVisualComponentConstructorOptions } from "../visualComponentConstructorOptions";
+import { IVisualComponentRenderOptionsBase } from "../visualComponentRenderOptionsBase";
 
 export interface IColumnMappingButtonConstructorOptions extends IVisualComponentConstructorOptions {
     buttonText: string;

@@ -7,20 +7,13 @@ module.exports = {
     module: {
         rules: [{
                 test: /\.ts$/,
-                enforce: 'pre',
-                exclude: /node_modules/,
-                use: [{
-                    loader: 'tslint-loader',
+                use: {
+                    loader: 'ts-loader',
                     options: {
-                        emitErrors: true,
-                        failOnHint: true,
-                        fix: false
+                        // The legacy test utilities ship API 2.x typings, so only report type errors from sources
+                        reportFiles: ['src/**/*.ts']
                     }
-                }]
-            },
-            {
-                test: /\.ts$/,
-                use: 'ts-loader',
+                },
                 exclude: /(dist|coverage|karma.conf.ts)/
             },
             {
@@ -28,7 +21,7 @@ module.exports = {
                 enforce: 'post',
                 include: /(src)/,
                 exclude: /(specs|node_modules|resources\/js\/vendor)/,
-                loader: 'istanbul-instrumenter-loader',
+                loader: 'coverage-istanbul-loader',
                 options: {
                     esModules: true
                 }
@@ -44,7 +37,9 @@ module.exports = {
                     {
                         loader: 'less-loader',
                         options: {
-                            paths: [path.resolve(__dirname, 'node_modules')]
+                            lessOptions: {
+                                paths: [path.resolve(__dirname, 'node_modules')]
+                            }
                         }
                     }
                 ]

@@ -30,7 +30,7 @@ import {
     ScaleTime,
 } from "d3-scale";
 
-import { DataRepresentationAxisValueType } from "./DataRepresentationAxisValueType";
+import { DataRepresentationAxisValueType } from "./dataRepresentationAxisValueType";
 
 export type DataRepresentationAxisScale = ScaleTime<DataRepresentationAxisValueType, number>
     | ScaleLinear<DataRepresentationAxisValueType, number>

@@ -152,11 +152,11 @@ export abstract class DataConverter implements IConverter<IDataRepresentation> {
             axis.max = value;
         }
 
-        if (value < axis.min) {
+        if (value < (axis.min as number)) {
             axis.min = value;
         }
 
-        if (value > axis.max) {
+        if (value > (axis.max as number)) {
             axis.max = value;
         }
     }

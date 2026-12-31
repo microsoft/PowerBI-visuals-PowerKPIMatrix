@@ -202,7 +202,7 @@ export class PowerKPIMatrix implements powerbi.extensibility.visual.IVisual {
             this.settingsService.save([{
                 objectName: "editButtonHack",
                 properties: {
-                    "_#_apply_a_workaround_for_edit_mode_issue_#_": `${Math.random()}`,
+                    "_#_apply_a_workaround_for_edit_mode_issue_#_": `${window.crypto.getRandomValues(new Uint32Array(1))[0]}`,
                 },
                 selectionId: null,
             }]);
